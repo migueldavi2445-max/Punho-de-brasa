@@ -135,12 +135,13 @@ function playerShoot(now){const g=me.look.arma,[dmg,iv]=GUNS[g],[mult,hw,kick]=H
 /* bot: caminho em grade até o jogador */
 const N=50,cell=v=>Math.max(0,Math.min(N-1,(v+75)/3|0)),mid=i=>i*3-73.5,solid=[];for(let i=0;i<N*N;i++)solid[i]=hit(mid(i%N),mid(i/N|0),1.2);
 let dist=[],pathT=0,strafe=1;
-function path(){dist=Array(N*N).fill(1e9);const q=[cell(me.z)*N+cell(me.x)];dist[q[0]]=0;for(const c of q)for(const n of[c%N?c-1:-1,c%N<N-1?c+1:-1,c-N,c+N])if(n>=0&&n<N*N&&!solid[n]&&dist[n]>dist[c]+1){dist[n]=dist[c]+1;q.push(n)}}
+function path(){const gw=gels.map(e=>e.w),blk=solid.map((v,i)=>v||gw.some(w=>{const x=mid(i%N),z=mid(i/N|0);return x>w[0]-1.5&&x<w[2]+1.5&&z>w[1]-1.5&&z<w[3]+1.5}));dist=Array(N*N).fill(1e9);const q=[cell(me.z)*N+cell(me.x)];dist[q[0]]=0;for(const c of q)for(const n of[c%N?c-1:-1,c%N<N-1?c+1:-1,c-N,c+N])if(n>=0&&n<N*N&&!blk[n]&&dist[n]>dist[c]+1){dist[n]=dist[c]+1;q.push(n)}}
 function bot(dt,now){const dx=me.x-foe.x,dz=me.z-foe.z,d=Math.hypot(dx,dz),to=Math.atan2(dx,dz),see=clear([foe.x,3.5,foe.z],[me.x,3.5,me.z]);foe.a=to;
+  if(see&&botGel>0&&now>botGelAt&&d>12&&d<50&&Math.random()<(foe.hp<200?.012:.0008)){const[gx,gz,ga]=gelSpot(foe);if(!hit(gx,gz,2.2)&&Math.hypot(me.x-gx,me.z-gz)>6){botGel--;botGelAt=now+7000;addGel(gx,gz,ga)}}
  if(now>pathT){pathT=now+600;path();strafe=Math.random()<.5?1:-1}
  if(see&&d<30)move(foe,Math.cos(to)*strafe*.5,-Math.sin(to)*strafe*.5,dt);
  else{const cx=cell(foe.x),cz=cell(foe.z);let best=cz*N+cx,bd=dist[best];for(const n of[cx?best-1:best,cx<N-1?best+1:best,cz?best-N:best,cz<N-1?best+N:best])if(dist[n]<bd){bd=dist[n];best=n}
-  const tx=mid(best%N)-foe.x,tz=mid(best/N|0)-foe.z,l=Math.hypot(tx,tz)||1;move(foe,tx/l*.75,tz/l*.75,dt)}
+  const ok=bd<1e9,tx=ok?mid(best%N)-foe.x:dx,tz=ok?mid(best/N|0)-foe.z:dz,l=Math.hypot(tx,tz)||1;move(foe,tx/l*.75,tz/l*.75,dt)}
  const[dmg,iv]=GUNS[foe.look.arma];if(see&&d<55&&now>foe.cd){foe.cd=now+iv+220;beam([foe.x,3,foe.z],[me.x,3,me.z]);if(Math.random()<(.45-d/300)*(me.c||me.y>.3?.6:1))me.hp-=Math.random()<.08?Math.min(150,dmg*HS[foe.look.arma][0]):dmg}}
 function end(win){phase='end';firing=false;ui();if(win){S.coins+=50;S.gems+=5;save()}$('msg').textContent=win?'BOOYAH! +50 moedas +5 diamantes':'Você perdeu a partida';hud()}
 function finishRound(won){score[won?0:1]++;hud();if(score[won?0:1]>=ROUNDS)end(won);else{phase='round';firing=false;until=performance.now()+2500;$('msg').textContent=won?'Você venceu a rodada!':'O rival venceu a rodada';ui()}}
@@ -195,15 +196,15 @@ function assist(dt,now){const o=aim.o,d=aim.d,s=foe.c?.72:1,vx=(foe.x-prev[0])/d
   else{const k=Math.min(1,dt*8);me.a+=dif*k;if(pulled<8)pitch+=(Math.atan2(v[1],h)-pitch)*k}}
  $('cross').style.color=lock?'#ff3b30':''}
 /* parede de gelo: dura 50 s */
-let gels=[],gelLeft=3,gelCd=0,myGels=[];const seenGel=new Set();
-const GW=D.armas.parede_de_gelo,ext=i=>[Math.min(...GW.map(q=>q.p[i]-q.s[i]/2)),Math.max(...GW.map(q=>q.p[i]+q.s[i]/2))],EX=ext(0),EY=ext(1),EZ=ext(2),wideX=EX[1]-EX[0]>=EZ[1]-EZ[0],WID=wideX?EX[1]-EX[0]:EZ[1]-EZ[0],THK=Math.max(1,wideX?EZ[1]-EZ[0]:EX[1]-EX[0]),GS=Math.max(1,6/WID);
+let gels=[],gelLeft=3,gelCd=0,myGels=[],botGel=3,botGelAt=0;const gelSpot=f=>{const s=Math.sin(f.a),c=Math.cos(f.a),ax=Math.abs(s)>Math.abs(c);return[f.x+(ax?Math.sign(s)*4:0),f.z+(ax?0:Math.sign(c)*4),ax?1:0]};const seenGel=new Set();
+const GW=D.armas.parede_de_gelo,ext=i=>[Math.min(...GW.map(q=>q.p[i]-q.s[i]/2)),Math.max(...GW.map(q=>q.p[i]+q.s[i]/2))],EX=ext(0),EY=ext(1),EZ=ext(2),wideX=EX[1]-EX[0]>=EZ[1]-EZ[0],WID=wideX?EX[1]-EX[0]:EZ[1]-EZ[0],THK=Math.max(1,wideX?EZ[1]-EZ[0]:EX[1]-EX[0]),GS=Math.max(1,7.2/WID);
 function addGel(x,z,ax){const g=new T.Group(),m=new T.Group();for(const q of GW){const b=box(m,[q.p[0]-(EX[0]+EX[1])/2,q.p[1]-EY[0],q.p[2]-(EZ[0]+EZ[1])/2],q.s,q.c);if(q.r){b.rotation.order='ZYX';b.rotation.set(...q.r.map(a=>a*RAD))}}
  m.rotation.y=(ax?Math.PI/2:0)+(wideX?0:Math.PI/2);g.add(m);g.position.set(x,1*0,z);g.scale.setScalar(GS);AS.add(g);
  const a=(ax?THK:WID)*GS/2,b=(ax?WID:THK)*GS/2,w=[x-a,z-b,x+a,z+b,Math.max(4.6,(EY[1]-EY[0])*GS)];walls.push(w);gels.push({g,w,until:performance.now()+50000})}
 function dropGel(e){AS.remove(e.g);walls.splice(walls.indexOf(e.w),1);gels.splice(gels.indexOf(e),1)}
-function clearGels(){[...gels].forEach(dropGel);gelLeft=3;myGels=[];gelText()}
+function clearGels(){[...gels].forEach(dropGel);gelLeft=3;botGel=3;botGelAt=0;myGels=[];gelText()}
 function gelText(){$('gel').textContent='🧊 GELO '+gelLeft}
-$('gel').onpointerdown=()=>{const now=performance.now();if(phase!='fight'||!gelLeft||now<gelCd)return;const s=Math.sin(me.a),c=Math.cos(me.a),ax=Math.abs(s)>Math.abs(c),x=me.x+(ax?Math.sign(s)*3.5:0),z=me.z+(ax?0:Math.sign(c)*3.5);gelCd=now+1500;gelLeft--;gelText();myGels.push([Date.now()+':'+Math.random(),x,z,ax?1:0]);addGel(x,z,ax)};
+$('gel').onpointerdown=()=>{const now=performance.now();if(phase!='fight'||!gelLeft||now<gelCd)return;const s=Math.sin(me.a),c=Math.cos(me.a),ax=Math.abs(s)>Math.abs(c),x=me.x+(ax?Math.sign(s)*4:0),z=me.z+(ax?0:Math.sign(c)*4);gelCd=now+1500;gelLeft--;gelText();myGels.push([Date.now()+':'+Math.random(),x,z,ax?1:0]);addGel(x,z,ax)};
 /* perfil: e-mail, nome e tamanho da tela */
 let tela='m';
 function setSize(s){tela=s;document.body.classList.remove('sp','sg');if(s!='m')document.body.classList.add('s'+s);for(const b of document.querySelectorAll('[data-s]'))b.classList.toggle('sel',b.dataset.s==s)}
@@ -269,13 +270,13 @@ if(S.user)setSize(S.user.size);
 /* botões e configurações */
 const MOV=['joy','fire','fire2','jump','crouch','gel','guns'];if(!S.cfg||!S.cfg.hud)S.cfg={sens:1,hud:{}};
 function layout(){for(const id of MOV){const e=$(id),c=S.cfg.hud[id];Object.assign(e.style,c?{left:c[0]+'%',top:c[1]+'%',right:'auto',bottom:'auto',transform:`translate(-50%,-50%) scale(${c[2]})`}:{left:'',top:'',right:'',bottom:'',transform:''})}
- $('sl').textContent='Sensibilidade: '+S.cfg.sens.toFixed(1);$('ed').textContent=editing?'Editar HUD: arraste os botões':'Editar HUD';$('game').classList.toggle('edit',editing);save()}
+ $('sl').textContent='Sensibilidade: '+Math.round(S.cfg.sens*800)+' DPI';$('ed').textContent=editing?'Editar HUD: arraste os botões':'Editar HUD';$('game').classList.toggle('edit',editing);save()}
 function place(id){if(!S.cfg.hud[id]){const r=$(id).getBoundingClientRect();S.cfg.hud[id]=[(r.left+r.width/2)/innerWidth*100,(r.top+r.height/2)/innerHeight*100,1]}return S.cfg.hud[id]}
 $('game').addEventListener('pointerdown',e=>{if(!editing)return;const id=MOV.find(i=>$(i).contains(e.target));if(id){e.stopPropagation();e.preventDefault();sel=mv=id;place(id)}},true);
 addEventListener('pointermove',e=>{if(mv){const c=S.cfg.hud[mv];c[0]=e.clientX/innerWidth*100;c[1]=e.clientY/innerHeight*100;layout()}});
 addEventListener('pointerup',()=>mv=null);addEventListener('pointercancel',()=>mv=null);
-const sens=d=>{S.cfg.sens=Math.max(.4,Math.min(3,S.cfg.sens+d));layout()},size=d=>{if(sel){const c=place(sel);c[2]=Math.max(.6,Math.min(1.8,c[2]+d));layout()}};
-$('cfg').onclick=()=>$('opts').style.display='grid';$('sm').onclick=()=>sens(-.2);$('sp').onclick=()=>sens(.2);$('bm').onclick=()=>size(-.1);$('bp').onclick=()=>size(.1);
+const sens=d=>{S.cfg.sens=Math.max(.25,Math.min(4,Math.round((S.cfg.sens+d)*8)/8));layout()},size=d=>{if(sel){const c=place(sel);c[2]=Math.max(.6,Math.min(1.8,c[2]+d));layout()}};
+$('cfg').onclick=()=>$('opts').style.display='grid';$('sm').onclick=()=>sens(-.125);$('sp').onclick=()=>sens(.125);$('bm').onclick=()=>size(-.1);$('bp').onclick=()=>size(.1);
 $('ed').onclick=()=>{editing=!editing;layout();ui()};$('rs').onclick=()=>{S.cfg.hud={};layout()};$('ok').onclick=()=>{editing=false;$('opts').style.display='none';layout();ui()};
 $('jump').onpointerdown=()=>{if(phase=='fight'&&!me.y){me.c=0;me.vy=11}};
 $('crouch').onpointerdown=()=>{if(phase=='fight')me.c=me.c?0:1};
